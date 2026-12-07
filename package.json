@@ -42,6 +42,7 @@
     "test:pdf-links": "node scripts/test-pdf-links.mjs",
     "test:import-metadata": "node scripts/test-import-metadata.mjs",
     "test:ui-state": "node scripts/test-ui-state.mjs",
+    "test:tags": "node scripts/test-tags.mjs",
     "test:pdf-highlights": "node scripts/test-pdf-highlights.mjs",
     "test:document-history": "node scripts/test-document-history.mjs",
     "test:agent-actions": "node scripts/test-agent-actions.mjs",

@@ -202,10 +202,11 @@ export function ResearchView({ ctx, workspacePath, onOpenPaper, onDirtyChange, r
     </aside>
     <TopicDivider side="list" panels={panels} />
     {panels.compact && panels.overlay ? <button type="button" className="pd-topic-panel-scrim" aria-label={t('research.closePanel')} onClick={() => panels.setOverlay(null)} /> : null}
-    <main ref={workspaceRef} className="pd-research-editor pd-topic-workspace">
+    <main ref={workspaceRef} className="pd-research-editor">
       <header className="pd-section-head"><div><h2>{topic?.title ?? t('research.new')}</h2><p className="pd-field-hint">{t(topic ? 'research.readingWorkspace' : 'research.createReadHint')}</p></div>
         {topic ? <div className="pd-topic-toolbar"><Button size="sm" disabled={generating || busy || state.status === 'running'} onClick={() => setEditing(true)}>{t('research.settings')}</Button><Button size="sm" disabled={generating || busy || dirty || state.status === 'running'} onClick={() => setHistoryOpen(true)}>{t('research.history')}</Button><Button size="sm" disabled={generating || busy || dirty || state.status === 'running'} onClick={() => { setMarkRead(false); setFinishing(true) }}>{t(topic.status === 'completed' ? 'research.reopen' : 'research.finish')}</Button></div> : null}
       </header>
+      <div className="pd-topic-workspace pd-topic-scroll">
       {error ? <p role="alert" className="pd-field-error">{error}</p> : null}{notice ? <p role="status">{notice}</p> : null}
       {!topic ? <section className="pd-topic-setup">{questionFields}<fieldset><legend>{t('research.stepSources')}</legend>{sourcePicker}</fieldset><p className="pd-field-hint">{t('research.scopeBudget', { n: TOPIC_CONTEXT_CHAR_LIMIT })}</p><Button variant="primary" loading={busy} disabled={!title.trim() || !question.trim() || !ids.length} onClick={() => void save()}>{t('research.createAndRead')}</Button></section> : <>
         <section className="pd-topic-analysis"><header><div><h3>{t('research.interpretation')}</h3>{topic.analysis ? <small>{t('research.analysisSources', { n: topic.analysis.paperIds.length, total: topic.paperIds.length })} · {new Date(topic.analysis.updatedAt).toLocaleString()}</small> : null}</div><div className="pd-topic-report-actions">
@@ -228,6 +229,7 @@ export function ResearchView({ ctx, workspacePath, onOpenPaper, onDirtyChange, r
         </section>
         <div className="pd-research-actions"><Button variant="ghost" disabled={generating} onClick={() => setDeleting(true)}>{t('research.delete')}</Button></div>
       </>}
+      </div>
     </main>
     {topic ? <><TopicDivider side="chat" panels={panels} /><aside id="pd-topic-chat" className="pd-topic-discussion" hidden={!panels.chatOpen}><header className="pd-topic-discussion-head"><h3>{t('research.continueDiscussion')}</h3><p className="pd-field-hint">{t('research.discussionPurpose')}</p></header><details className="pd-topic-focus"><summary>{t('research.discussScope', { n: focusIds.length, total: topic.paperIds.length })}</summary><div><Button size="sm" onClick={() => setFocusIds(topic.paperIds)}>{t('research.selectAll')}</Button><Button size="sm" onClick={() => setFocusIds([])}>{t('research.clearSelection')}</Button></div>{topic.paperIds.map((id) => <label key={id}><input type="checkbox" disabled={busy || generating || state.status === 'running'} checked={focusIds.includes(id)} onChange={(event) => setFocusIds((current) => event.target.checked ? [...current, id] : current.filter((item) => item !== id))} /><span>{papers.find((paper) => paper.id === id)?.title ?? id}</span></label>)}<p className="pd-field-hint">{t('research.scopeBudget', { n: TOPIC_CONTEXT_CHAR_LIMIT })}</p></details>
       <TopicConversation state={state} topicId={topic.id} onViewDocument={(kind) => { void refreshDocuments().then(() => viewDocument(kind)) }} onError={(error) => setDiscussionError(errorText(error))} />

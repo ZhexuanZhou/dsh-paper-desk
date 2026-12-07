@@ -90,6 +90,7 @@ export interface PapersQuery {
   offset?: number
   q?: string
   tag?: string
+  tags?: readonly string[]
   status?: PaperStatus | 'all'
   sort?: 'added' | 'title' | 'year' | 'updated'
   limit?: number
@@ -98,6 +99,7 @@ export interface PapersQuery {
 export interface PapersPayload {
   count: number
   papers: PaperSummary[]
+  tags: { tag: string; count: number }[]
 }
 
 export interface ImportResult {
@@ -210,6 +212,7 @@ export const api = {
       `/papers${query({
         q: params.q,
         tag: params.tag,
+        tags: params.tags?.length ? JSON.stringify(params.tags) : undefined,
         status: params.status === 'all' ? undefined : params.status,
         sort: params.sort,
         limit: params.limit,

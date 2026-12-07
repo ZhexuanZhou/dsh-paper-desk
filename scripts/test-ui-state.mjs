@@ -22,7 +22,8 @@ try {
   check('switching papers starts with the new paper values', reconcileMetaForm(draft, meta, { ...filled, id: 'paper-b' }), toMetaForm({ ...filled, id: 'paper-b' }))
   check('an intentional user deletion remains an edit', reconcileMetaForm({ ...toMetaForm(filled), abstract: '' }, filled, { ...filled, abstract: 'Updated server abstract' }).abstract, '')
   check('pending status is not presented as a persisted reading state', optimisticMetaPatch({ status: 'read' }), {})
-  check('other form fields retain their existing immediate updates', optimisticMetaPatch({ status: 'archived', rating: 4, tags: ['tag'] }), { rating: 4, tags: ['tag'] })
+  check('pending rating is not presented as persisted', optimisticMetaPatch({ rating: 4 }), {})
+  check('unrelated form fields retain their existing immediate updates', optimisticMetaPatch({ status: 'archived', rating: 4, tags: ['tag'] }), { tags: ['tag'] })
 
   const values = new Map()
   const storage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value), removeItem: (key) => values.delete(key) }

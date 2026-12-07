@@ -263,7 +263,8 @@ function AppBody({ ctx, lang, onLangChange }: AppBodyProps) {
   const [searchInput, setSearchInput] = useState('')
   const [query, setQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<PaperStatus | 'all'>('all')
-  const [tagFilter, setTagFilter] = useState('')
+  const [tagFilter, setTagFilter] = useState<string[]>([])
+  const [tagCatalog, setTagCatalog] = useState<{ tag: string; count: number }[]>([])
   const [sort, setSort] = useState<SortKey>('added')
   const [listWidth, setListWidth] = useState<number>(() => {
     try {
@@ -582,14 +583,17 @@ function AppBody({ ctx, lang, onLangChange }: AppBodyProps) {
     setListLoading(true)
     setListError(null)
     try {
+      if (tagFilter.length > 1 && status?.features?.multiTagFilter !== true) throw new Error(tRef.current('tags.reloadBackend'))
       const result = await api.papers({
         q: query !== '' ? query : undefined,
-        tag: tagFilter !== '' ? tagFilter : undefined,
+        tag: tagFilter.length === 1 ? tagFilter[0] : undefined,
+        tags: tagFilter.length > 1 ? tagFilter : undefined,
         status: statusFilter,
         sort,
       })
       if (token !== listRequest.current) return
       setPapers(result.papers)
+      setTagCatalog(result.tags)
       setPapersLibrary(activeLibraryPath)
       setCount(result.count)
     } catch (error) {
@@ -597,18 +601,17 @@ function AppBody({ ctx, lang, onLangChange }: AppBodyProps) {
     } finally {
       if (token === listRequest.current) setListLoading(false)
     }
-  }, [configured, activeLibraryPath, query, tagFilter, statusFilter, sort])
+  }, [configured, activeLibraryPath, query, tagFilter, statusFilter, sort, status?.features?.multiTagFilter])
 
   useEffect(() => {
     void loadPapers()
   }, [loadPapers])
 
-  const tags = useMemo(() => {
-    const seen = new Set<string>()
-    for (const paper of papers) for (const tag of paper.tags) seen.add(tag)
-    if (tagFilter !== '') seen.add(tagFilter)
-    return [...seen].sort((left, right) => left.localeCompare(right))
-  }, [papers, tagFilter])
+  const relatedTag = useCallback((tag: string) => {
+    setSearchInput(''); setQuery(''); setStatusFilter('all'); setTagFilter([tag])
+    setListCollapsed(false)
+    try { localStorage.setItem('paperdesk:list-collapsed', '0') } catch {}
+  }, [])
 
   /* ── detail ──────────────────────────────────────────────────────────── */
 
@@ -1154,7 +1157,7 @@ function AppBody({ ctx, lang, onLangChange }: AppBodyProps) {
     async (patch: Partial<PaperMeta>, options?: { silent?: boolean }): Promise<void> => {
       const paperId = selectedId
       if (paperId === null) return
-      // Keep the previous reading status until the server confirms the save.
+      // Keep the previous reading status/rating until the server confirms the save.
       // Other form fields retain their existing optimistic behavior.
       const immediate = optimisticMetaPatch(patch)
       setDetail((previous) =>
@@ -2080,7 +2083,7 @@ function AppBody({ ctx, lang, onLangChange }: AppBodyProps) {
 
   /* ── render ──────────────────────────────────────────────────────────── */
 
-  const hasFilters = query !== '' || statusFilter !== 'all' || tagFilter !== ''
+  const hasFilters = query !== '' || statusFilter !== 'all' || tagFilter.length > 0
 
   const dropProps = {
     onDragOver: (event: DragEvent<HTMLDivElement>) => {
@@ -2331,7 +2334,7 @@ function AppBody({ ctx, lang, onLangChange }: AppBodyProps) {
               selectedId={selectedId}
               statusFilter={statusFilter}
               tagFilter={tagFilter}
-              tags={tags}
+              tags={tagCatalog}
               sort={sort}
               hasFilters={hasFilters}
               importing={importing}
@@ -2341,6 +2344,7 @@ function AppBody({ ctx, lang, onLangChange }: AppBodyProps) {
               onWidthChange={updateListWidth}
               onStatusFilter={setStatusFilter}
               onTagFilter={setTagFilter}
+              onRelatedTag={relatedTag}
               onSort={setSort}
               onSelect={selectPaper}
               onImport={openImportDialog}
@@ -2382,8 +2386,14 @@ function AppBody({ ctx, lang, onLangChange }: AppBodyProps) {
               onAppendQuote={handleAppendQuote}
               libraryPath={status.settings.libraryPath}
               metadataAutosave={status.features?.metadataUndo === true}
-              onMetaApplied={(incoming, sourceLibrary) => { if (activeLibraryRef.current === sourceLibrary) applyMeta(incoming) }}
+              onMetaApplied={(incoming, sourceLibrary) => {
+                if (activeLibraryRef.current !== sourceLibrary) return
+                const tagsChanged = JSON.stringify(incoming.tags) !== JSON.stringify(detail?.meta.tags)
+                applyMeta(incoming)
+                if (tagsChanged) void loadPapers()
+              }}
               onPatchMeta={handlePatchMeta}
+              onRelatedTag={relatedTag}
               onEnrich={handleEnrich}
               onLlmEnrich={handleLlmEnrich}
               onExportBibtex={handleExportBibtex}

@@ -433,6 +433,7 @@ export interface RatingProps {
 const STARS = [1, 2, 3, 4, 5] as const
 
 export function Rating({ value, onChange, label, disabled = false }: RatingProps) {
+  const t = useT()
   const interactive = onChange !== undefined && !disabled
   return (
     <span className="pd-stars" role={interactive ? 'group' : undefined} aria-label={label}>
@@ -442,8 +443,9 @@ export function Rating({ value, onChange, label, disabled = false }: RatingProps
           type="button"
           className="pd-star"
           data-on={star <= value ? 'true' : 'false'}
-          aria-label={label === undefined ? String(star) : `${label} ${star}`}
-          aria-pressed={star <= value}
+          aria-label={star === value ? t('rating.clear', { n: star }) : t('rating.set', { n: star })}
+          title={star === value ? t('rating.clear', { n: star }) : t('rating.set', { n: star })}
+          aria-pressed={star === value}
           disabled={!interactive}
           onClick={
             interactive

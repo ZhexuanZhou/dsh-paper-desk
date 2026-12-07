@@ -252,7 +252,7 @@ async function buildStatus(config: Config): Promise<StatusPayload> {
   return {
     ok: true,
     plugin: 'dsh-paper-desk',
-    features: { metadataUndo: true, topicAnalysis: true, topicDiscussion: true, reproduction: true },
+    features: { metadataUndo: true, topicAnalysis: true, topicDiscussion: true, reproduction: true, multiTagFilter: true },
     version: pkg?.version ?? '0.0.0',
     configured: settings.libraryPath.length > 0 && libraryExists,
     libraryExists,
@@ -549,12 +549,20 @@ async function handle(
 
     if (route === 'papers') {
       if (method === 'GET') {
+        let selectedTags: string[] | undefined
+        if (q['tags'] !== undefined) {
+          let parsed: unknown
+          try { parsed = JSON.parse(q['tags']) } catch { throw new HttpError(400, 'tags must be a JSON string array') }
+          if (!Array.isArray(parsed) || !parsed.every((tag): tag is string => typeof tag === 'string')) throw new HttpError(400, 'tags must be a JSON string array')
+          selectedTags = parsed
+        }
         const limit = Math.min(Math.max(Number.parseInt(q['limit'] ?? '0', 10) || 200, 1), 1000)
         const status = (q['status'] ?? 'all') as PaperStatus | 'all'
         const [papers, tags] = await Promise.all([
           queryPapers(root, {
             q: q['q'],
             tag: q['tag'],
+            tags: selectedTags,
             status,
             sort: (q['sort'] ?? 'added') as 'added' | 'title' | 'year' | 'updated',
             limit,

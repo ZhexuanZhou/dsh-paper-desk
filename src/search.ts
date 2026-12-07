@@ -7,10 +7,12 @@ import type { PaperStatus, PaperSummary, SearchHit } from './types.js'
 import { listPapers, readMeta } from './library.js'
 import { readNotes } from './notes.js'
 import { readTextCache } from './pdf.js'
+import { hasAllTags, tagKey } from './tags.js'
 
 export interface PaperQuery {
   q?: string
   tag?: string
+  tags?: readonly string[]
   status?: PaperStatus | 'all'
   sort?: 'added' | 'title' | 'year' | 'updated'
   limit?: number
@@ -28,14 +30,14 @@ function compareText(a: string, b: string): number {
 export async function queryPapers(root: string, options: PaperQuery = {}): Promise<PaperSummary[]> {
   const all = await listPapers(root)
   const query = (options.q ?? '').trim().toLowerCase()
-  const tag = (options.tag ?? '').trim().toLowerCase()
+  const tags = [...new Set([options.tag ?? '', ...(options.tags ?? [])].map(tagKey).filter(Boolean))]
   let rows = all
   if (query.length > 0) {
     // Use the same search contract as the agent, then apply list filters/sort.
     const matches = new Map((await searchLibrary(root, query, 1000)).map((hit) => [hit.paper.id, hit.snippet]))
     rows = rows.filter((paper) => matches.has(paper.id)).map((paper) => ({ ...paper, searchMatch: matches.get(paper.id) }))
   }
-  if (tag.length > 0) rows = rows.filter((paper) => paper.tags.some((value) => value.toLowerCase() === tag))
+  if (tags.length > 0) rows = rows.filter((paper) => hasAllTags(paper.tags, tags))
   if (options.status !== undefined && options.status !== 'all') {
     rows = rows.filter((paper) => paper.status === options.status)
   }
@@ -60,16 +62,19 @@ export async function queryPapers(root: string, options: PaperQuery = {}): Promi
 
 /** Distinct tags across the library, most frequent first. */
 export async function listTags(root: string): Promise<{ tag: string; count: number }[]> {
-  const counts = new Map<string, number>()
+  const counts = new Map<string, { tag: string; count: number }>()
   for (const paper of await listPapers(root)) {
+    const seen = new Set<string>()
     for (const tag of paper.tags) {
-      const key = tag.trim()
-      if (key.length === 0) continue
-      counts.set(key, (counts.get(key) ?? 0) + 1)
+      const key = tagKey(tag)
+      if (!key || seen.has(key)) continue
+      seen.add(key)
+      const entry = counts.get(key) ?? { tag: tag.trim(), count: 0 }
+      entry.count++
+      counts.set(key, entry)
     }
   }
-  return [...counts.entries()]
-    .map(([tag, count]) => ({ tag, count }))
+  return [...counts.values()]
     .sort((a, b) => b.count - a.count || compareText(a.tag, b.tag))
 }
 

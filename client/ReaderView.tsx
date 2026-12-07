@@ -60,6 +60,7 @@ import { PdfViewer } from './PdfViewer.js'
 import type { PdfSelectionPayload, PdfViewerLabels } from './PdfViewer.js'
 import { Button, EmptyState, IconButton, Menu, Modal, Spinner, Tabs, Textarea } from './ui.js'
 import { ReaderStatus } from './ReaderStatus.js'
+import { ReaderRating } from './ReaderRating.js'
 import { ReaderTags } from './ReaderTags.js'
 
 type ToastKind = 'info' | 'success' | 'error' | 'warn'
@@ -193,6 +194,7 @@ export interface ReaderViewProps {
   metadataAutosave: boolean
   onMetaApplied: (meta: PaperMeta, libraryPath: string) => void
   onPatchMeta: (patch: Partial<PaperMeta>, opts?: { silent?: boolean }) => Promise<void>
+  onRelatedTag: (tag: string) => void
   onEnrich: () => Promise<void>
   onLlmEnrich: () => Promise<void>
   onExportBibtex: () => Promise<void>
@@ -435,6 +437,7 @@ function ReaderViewImpl(props: ReaderViewProps) {
     onReloadNotes,
     onAppendQuote,
     onPatchMeta,
+    onRelatedTag,
     onEnrich,
     onLlmEnrich,
     onExportBibtex,
@@ -1097,6 +1100,8 @@ function ReaderViewImpl(props: ReaderViewProps) {
               onChange={(status) => onPatchMeta({ status }, { silent: true })} />
             </div>
             <div className="pd-reader-actions" role="group" aria-label={t('reader.menu.label')}>
+            <ReaderRating key={meta.id} value={meta.rating} disabled={busy !== null}
+              onChange={(rating) => onPatchMeta({ rating }, { silent: true })} />
             {busy !== null ? <Spinner size={11} label={t('common.loading')} /> : null}
             <Button
               size="sm"
@@ -1214,7 +1219,7 @@ function ReaderViewImpl(props: ReaderViewProps) {
             ) : null}
             </div>
           </div>
-          {meta.tags.length ? <div className="pd-reader-row pd-reader-row-tags"><ReaderTags key={meta.id} tags={meta.tags} /></div> : null}
+          {meta.tags.length ? <div className="pd-reader-row pd-reader-row-tags"><ReaderTags key={meta.id} tags={meta.tags} onSelect={onRelatedTag} /></div> : null}
 
           <div className="pd-reader-row pd-reader-row-tabs">
             <Tabs

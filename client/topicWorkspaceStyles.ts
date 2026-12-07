@@ -6,8 +6,9 @@ export const topicWorkspaceCss = `
 .pd-topic-layout .pd-research-list { flex: 0 0 var(--pd-topic-list-width); width: var(--pd-topic-list-width); min-width: 0; padding: 0 12px 16px 0; border: 0; }
 .pd-topic-layout .pd-research-list h2 { font-size: 18px; margin: 8px 0; }
 .pd-topic-layout .pd-topic-row { padding: 12px 10px; line-height: 1.65; overflow-wrap: anywhere; }
-.pd-topic-layout .pd-research-editor { flex: 1 1 480px; min-width: 0; overflow: auto; padding: 0 16px 24px; scroll-padding-top: 92px; }
-.pd-topic-layout .pd-research-editor > .pd-section-head { padding: 4px 0 16px; margin: 0; gap: 12px; border: 0; }
+.pd-topic-layout .pd-research-editor { display: flex; flex-direction: column; flex: 1 1 480px; min-width: 0; min-height: 0; overflow: hidden; padding: 0 16px; }
+.pd-topic-layout .pd-research-editor > .pd-section-head { flex: 0 0 auto; padding: 4px 0 16px; margin: 0; gap: 12px; border: 0; }
+.pd-topic-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; padding-bottom: 24px; scroll-padding-top: 106px; }
 .pd-topic-layout .pd-section-head h2 { font-size: 23px; line-height: 1.5; }
 .pd-topic-layout .pd-topic-toolbar { gap: 4px; }
 .pd-topic-layout .pd-topic-toolbar .pd-btn { font-size: 12px; }

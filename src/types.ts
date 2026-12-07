@@ -288,7 +288,7 @@ export interface EffectiveSettings {
 
 /** Status payload of `/api/paper-desk/status`. */
 export interface StatusPayload {
-  features?: { metadataUndo?: boolean; topicAnalysis?: boolean; topicDiscussion?: boolean; reproduction?: boolean }
+  features?: { metadataUndo?: boolean; topicAnalysis?: boolean; topicDiscussion?: boolean; reproduction?: boolean; multiTagFilter?: boolean }
   ok: boolean
   plugin: string
   version: string

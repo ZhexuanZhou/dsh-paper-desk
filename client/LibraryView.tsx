@@ -6,9 +6,12 @@
 import { memo, useRef } from 'react'
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react'
 import type { PaperStatus, PaperSummary } from '../src/types.js'
+import type { TagCount } from '../src/tags.js'
 import { IconBook, IconCheck, IconImport } from './icons.js'
 import { useT } from './i18n.js'
-import { Button, Chip, EmptyState, IconButton, Menu, Select, Spinner } from './ui.js'
+import { Button, Chip, EmptyState, IconButton, Menu, Spinner } from './ui.js'
+import { tagStyle } from './tagStyle.js'
+import { TagFilter } from './TagFilter.js'
 
 export type SortKey = 'added' | 'title' | 'year' | 'updated'
 
@@ -18,20 +21,6 @@ function statusText(status: PaperStatus | 'all'): string {
   return status === 'all' ? 'status.all' : `status.${status}`
 }
 
-/** Stable hue (0..359) per tag name — presentation only, never persisted. */
-function tagHue(tag: string): number {
-  let hash = 2166136261
-  for (let index = 0; index < tag.length; index += 1) {
-    hash ^= tag.charCodeAt(index)
-    hash = Math.imul(hash, 16777619)
-  }
-  return Math.abs(hash) % 360
-}
-
-function tagStyle(tag: string): CSSProperties {
-  return { '--pd-tag-hue': String(tagHue(tag)) } as unknown as CSSProperties
-}
-
 export interface LibraryViewProps {
   papers: readonly PaperSummary[]
   count: number
@@ -39,8 +28,8 @@ export interface LibraryViewProps {
   error: string | null
   selectedId: string | null
   statusFilter: PaperStatus | 'all'
-  tagFilter: string
-  tags: readonly string[]
+  tagFilter: readonly string[]
+  tags: readonly TagCount[]
   sort: SortKey
   hasFilters: boolean
   importing: boolean
@@ -49,7 +38,8 @@ export interface LibraryViewProps {
   onToggleCollapsed: () => void
   onWidthChange: (width: number) => void
   onStatusFilter: (status: PaperStatus | 'all') => void
-  onTagFilter: (tag: string) => void
+  onTagFilter: (tags: string[]) => void
+  onRelatedTag: (tag: string) => void
   onSort: (sort: SortKey) => void
   onSelect: (id: string) => void
   onImport: () => void
@@ -78,6 +68,7 @@ function LibraryViewImpl(props: LibraryViewProps) {
     onWidthChange,
     onStatusFilter,
     onTagFilter,
+    onRelatedTag,
     onSort,
     onSelect,
     onImport,
@@ -86,10 +77,6 @@ function LibraryViewImpl(props: LibraryViewProps) {
     onRelations,
   } = props
 
-  const tagOptions = [
-    { value: '', label: t('list.allTags') },
-    ...tags.map((tag) => ({ value: tag, label: tag })),
-  ]
   const sortOptions: { value: SortKey; label: string }[] = [
     { value: 'added', label: t('sort.added') },
     { value: 'updated', label: t('sort.updated') },
@@ -187,17 +174,7 @@ function LibraryViewImpl(props: LibraryViewProps) {
             {t('library.relations')}
           </Button>
         </div>
-        <div className="pd-list-title-row">
-          <Select
-            small
-            className="pd-grow"
-            value={tagFilter}
-            options={tagOptions}
-            onChange={onTagFilter}
-            ariaLabel={t('aria.tagFilter')}
-            title={t('list.filterTag')}
-          />
-        </div>
+        <TagFilter tags={tags} selected={tagFilter} onChange={onTagFilter} />
       </div>
 
       <div className="pd-list-scroll">
@@ -239,10 +216,10 @@ function LibraryViewImpl(props: LibraryViewProps) {
           <ul className="pd-list" role="list">
             {papers.map((paper) => (
               <li key={paper.id}>
+                <div className="pd-row" data-active={paper.id === selectedId ? 'true' : 'false'}>
                 <button
                   type="button"
-                  className="pd-row"
-                  data-active={paper.id === selectedId ? 'true' : 'false'}
+                  className="pd-row-open"
                   aria-current={paper.id === selectedId ? 'true' : undefined}
                   onClick={() => onSelect(paper.id)}
                 >
@@ -258,6 +235,8 @@ function LibraryViewImpl(props: LibraryViewProps) {
                         <span className="pd-row-authors">{paper.authors.join(', ')}</span>
                       ) : null}
                       <span className="pd-row-meta">
+                        <span className="pd-row-status" data-status={paper.status}>{t(`status.${paper.status}`)}</span>
+                        {paper.year !== null || paper.venue !== '' || (paper.pageCount !== null && paper.pageCount > 0) ? <span className="pd-row-meta-sep" aria-hidden="true">·</span> : null}
                         {paper.year !== null ? <span>{paper.year}</span> : null}
                         {paper.year !== null && paper.venue !== '' ? (
                           <span className="pd-row-meta-sep" aria-hidden="true">
@@ -282,23 +261,14 @@ function LibraryViewImpl(props: LibraryViewProps) {
                         ) : null}
                       </span>
                       {(paper.searchMatch ?? paper.notePreview) !== '' ? <span className="pd-row-note">{paper.searchMatch ?? paper.notePreview}</span> : null}
-                      {paper.tags.length > 0 || paper.pdfEvicted ? (
-                        <span className="pd-row-tags">
-                          {paper.tags.slice(0, 4).map((tag) => (
-                            <span key={`${paper.id}-${tag}`} className="pd-tag pd-tag-hue" style={tagStyle(tag)}>
-                              {tag}
-                            </span>
-                          ))}
-                          {paper.pdfEvicted ? (
-                            <span className="pd-badge" data-kind="warn">
-                              {t('list.evicted')}
-                            </span>
-                          ) : null}
-                        </span>
-                      ) : null}
                     </span>
                   </span>
                 </button>
+                {paper.tags.length > 0 || paper.pdfEvicted ? <div className="pd-row-tags">
+                  {paper.tags.slice(0, 4).map((tag) => <button type="button" key={`${paper.id}-${tag}`} className="pd-tag pd-tag-hue pd-tag-button" style={tagStyle(tag)} title={t('tags.related', { tag })} aria-label={t('tags.related', { tag })} onClick={() => onRelatedTag(tag)}>{tag}</button>)}
+                  {paper.pdfEvicted ? <span className="pd-badge" data-kind="warn">{t('list.evicted')}</span> : null}
+                </div> : null}
+                </div>
               </li>
             ))}
           </ul>
