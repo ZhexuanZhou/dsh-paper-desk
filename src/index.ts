@@ -39,17 +39,21 @@ export function apply(ctx: Context, config: ConfigType): void {
   // child fiber simply stays pending and the tools keep working.
   ctx.plugin(httpPlugin, config)
 
-  // Agent tools: `ctx.get` keeps the plugin usable in profiles without tools.
-  const tools = ctx.get('tools') as unknown as ToolRegistryLike | undefined
-  if (tools !== undefined) {
+  // Agent tools. A child fiber with `inject` waits for the service, so a start-up
+  // order where `tools` is still pending no longer skips registration. Profiles
+  // without tools simply leave the child pending.
+  ctx.inject(['tools'], (toolsCtx) => {
+    const tools = toolsCtx.get('tools') as unknown as ToolRegistryLike | undefined
+    if (tools === undefined) return
     const autoMetadata = createLlmMetadataEnricher(ctx)
-    ctx.effect(() => registerTools(tools, config, undefined, autoMetadata), 'paper-desk: paper tools')
-  }
+    toolsCtx.effect(() => registerTools(tools, config, undefined, autoMetadata), 'paper-desk: paper tools')
+  })
 
   // Teach every agent about the library when one is configured.
-  const systemPrompt = ctx.get('systemPrompt') as unknown as SystemPromptLike | undefined
-  if (systemPrompt !== undefined) {
-    ctx.effect(
+  ctx.inject(['systemPrompt'], (promptCtx) => {
+    const systemPrompt = promptCtx.get('systemPrompt') as unknown as SystemPromptLike | undefined
+    if (systemPrompt === undefined) return
+    promptCtx.effect(
       () =>
         systemPrompt.section({
           name: 'paper-desk',
@@ -58,5 +62,5 @@ export function apply(ctx: Context, config: ConfigType): void {
         }),
       'paper-desk: system prompt section',
     )
-  }
+  })
 }
